@@ -1,0 +1,4 @@
+src/api/storage/*
+src/ui/node_modules/
+src/ui/dist/
+.env

@@ -1,0 +1,52 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: budgraff
+      MYSQL_USER: budgraff
+      MYSQL_PASSWORD: budgraff
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 30
+  api:
+    build: ./src/api
+    environment:
+      DB_HOST: db
+      DB_NAME: budgraff
+      DB_USER: budgraff
+      DB_PASSWORD: budgraff
+      MAIL_HOST: mailpit
+      APP_KEY: ${APP_KEY:-local-development-key-change-me}
+    volumes:
+      - uploads:/app/storage
+      - ./src/api/budapest.geojson:/app/budapest.geojson:ro
+      - ./src/api:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+  ui:
+    build:
+      context: ./src/ui
+      target: build
+    command: ["./node_modules/.bin/vite", "--host", "0.0.0.0", "--port", "80"]
+    volumes:
+      - ./src/ui/src:/app/src
+      - ./src/ui/index.html:/app/index.html
+      - ./src/ui/vite.config.js:/app/vite.config.js
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+volumes:
+  db:
+  uploads:
