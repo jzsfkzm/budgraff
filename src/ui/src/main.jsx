@@ -2,16 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MapContainer, TileLayer, GeoJSON, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+import sprayXIcon from './assets/spray-x.svg';
+import newSprayXIcon from './assets/spray-x-new.svg';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import { calculateTerritory } from './territory';
 
-const pinIcon = L.icon({ iconUrl: markerIcon, iconRetinaUrl: markerIconRetina, shadowUrl: markerShadow, iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] });
-const uploadPinIcon = L.icon({ ...pinIcon.options, className: 'upload-pin' });
-const newPinIcon = L.icon({ ...pinIcon.options, className: 'new-pin' });
+const markerIconOptions = { iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -18] };
+const uploadPinIcon = L.icon({ ...markerIconOptions, iconUrl: sprayXIcon, className: 'upload-pin' });
+const newPinIcon = L.icon({ ...markerIconOptions, iconUrl: newSprayXIcon, className: 'new-pin' });
 
 function photoPath(id) { return `/work/${encodeURIComponent(String(id))}`; }
 function updatePhotoUrl(id) {
@@ -118,7 +117,7 @@ function FindLocation({ onError }) {
 function LocationPopup({ point, user, artist, setArtist, setImage, artists, onSubmit, uploadError, uploading, onSignIn }) {
   const marker = useRef(null);
   useEffect(() => { marker.current?.openPopup(); }, [point]);
-  return <Marker ref={marker} position={point} icon={newPinIcon}><Popup className="location-popup" autoPan closeOnClick={false}>
+  return <Marker ref={marker} position={point} icon={newPinIcon} alt="Selected upload location"><Popup className="location-popup" autoPan closeOnClick={false}>
     {user ? <form onSubmit={onSubmit}>
       <strong>Upload a photo</strong>
       <label>Artist<input required maxLength="120" list="artist-suggestions" value={artist} onChange={e => setArtist(e.target.value)} /></label>
@@ -242,7 +241,7 @@ function App() {
       }} />}
       {uploads.map(upload => {
         const selected = selectedArtist !== null && String(upload.artist_id) === selectedArtist;
-        return <Marker key={upload.id} ref={marker => { if (marker) uploadMarkers.current.set(String(upload.id), marker); else uploadMarkers.current.delete(String(upload.id)); }} eventHandlers={{ click: () => { setCurrentUploadId(String(upload.id)); updatePhotoUrl(upload.id); } }} position={[Number(upload.latitude), Number(upload.longitude)]} icon={uploadPinIcon} opacity={selectedArtist !== null && !selected ? 0.4 : 1}><UploadPopup upload={upload} /></Marker>;
+        return <Marker key={upload.id} ref={marker => { if (marker) uploadMarkers.current.set(String(upload.id), marker); else uploadMarkers.current.delete(String(upload.id)); }} eventHandlers={{ click: () => { setCurrentUploadId(String(upload.id)); updatePhotoUrl(upload.id); } }} position={[Number(upload.latitude), Number(upload.longitude)]} icon={uploadPinIcon} alt={`Photo by ${upload.artist}`} opacity={selectedArtist !== null && !selected ? 0.4 : 1}><UploadPopup upload={upload} /></Marker>;
       })}
     </MapContainer><nav className="pin-navigation" aria-label="Browse photos">
       <button type="button" aria-label="Previous photo" onClick={() => navigatePin(-1)} disabled={!pagedUploads.length}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg></button>
