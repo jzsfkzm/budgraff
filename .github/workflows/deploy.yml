@@ -1,0 +1,48 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: budgraff-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build UI
+        working-directory: src/ui
+        run: npm install && npm run build
+      - name: Validate PHP
+        run: |
+          while IFS= read -r -d '' file; do php -l "$file"; done < <(find src/api -name '*.php' -print0)
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+        run: |
+          test -n "$DEPLOY_KEY"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/budgraff
+          chmod 600 ~/.ssh/budgraff
+          cp config/production-known-hosts ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          SSH="ssh -i $HOME/.ssh/budgraff -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          $SSH joco@rambutan.hu "mkdir -p ~/budgraff-deploy/incoming/$SHA"
+          rsync -az --delete -e "$SSH" src/api/ "joco@rambutan.hu:budgraff-deploy/incoming/$SHA/api/" --exclude storage
+          rsync -az --delete -e "$SSH" src/ui/dist/ "joco@rambutan.hu:budgraff-deploy/incoming/$SHA/ui/"
+          $SSH joco@rambutan.hu "bash -s -- '$SHA'" < scripts/deploy-production.sh
