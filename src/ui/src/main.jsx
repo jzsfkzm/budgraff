@@ -13,10 +13,25 @@ const pinIcon = L.icon({ iconUrl: markerIcon, iconRetinaUrl: markerIconRetina, s
 const uploadPinIcon = L.icon({ ...pinIcon.options, className: 'upload-pin' });
 const newPinIcon = L.icon({ ...pinIcon.options, className: 'new-pin' });
 
+function photoPath(id) { return `/work/${encodeURIComponent(String(id))}`; }
+function updatePhotoUrl(id) {
+  const path = photoPath(id);
+  if (window.location.pathname !== path || window.location.search || window.location.hash) window.history.pushState(null, '', path);
+}
+
 function UploadPopup({ upload }) {
   const popup = useRef(null);
+  const copyTimer = useRef(null);
+  const [copyStatus, setCopyStatus] = useState('');
+  useEffect(() => { if (copyStatus) popup.current?.update(); }, [copyStatus]);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
   const date = upload.created_at?.slice(0, 10);
-  return <Popup ref={popup} className="image-popup"><strong>{upload.artist}</strong>{date && <time className="upload-date" dateTime={date}>Uploaded {date}</time>}<img className="preview" src={`/api/images/${upload.id}`} alt={`Work by ${upload.artist}`} onLoad={() => popup.current?.update()} onError={() => popup.current?.update()} /></Popup>;
+  const permalink = new URL(photoPath(upload.id), window.location.origin);
+  return <Popup ref={popup} className="image-popup"><button className={`share-photo${copyStatus === 'Link copied' ? ' copied' : ''}`} type="button" title={copyStatus === 'Link copied' ? 'Link copied' : 'Copy photo link'} aria-label={copyStatus === 'Link copied' ? 'Link copied' : 'Copy photo link'} onClick={async () => {
+    clearTimeout(copyTimer.current);
+    try { await navigator.clipboard.writeText(permalink.href); setCopyStatus('Link copied'); copyTimer.current = setTimeout(() => setCopyStatus(''), 3000); }
+    catch { setCopyStatus('Could not copy. Use the photo link below.'); }
+  }}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{copyStatus === 'Link copied' ? <path d="m5 13 4 4L19 7"/> : <><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></>}</svg></button><strong>{upload.artist}</strong>{date && <time className="upload-date" dateTime={date}>Uploaded {date}</time>}<img className="preview" src={`/api/images/${upload.id}`} alt={`Work by ${upload.artist}`} onLoad={() => popup.current?.update()} onError={() => popup.current?.update()} /><span className={`share-status${copyStatus === 'Link copied' ? ' visually-hidden' : ''}`} role="status">{copyStatus}</span>{copyStatus.startsWith('Could not') && <a className="photo-permalink" href={permalink.href}>Photo link</a>}</Popup>;
 }
 
 async function request(path, options = {}) {
@@ -53,9 +68,10 @@ function NavigateToUpload({ target, markers }) {
   const map = useMap();
   useEffect(() => {
     if (!target) return;
+    if (target.clear) { map.closePopup(); return; }
     const marker = markers.current.get(String(target.id));
     if (marker) {
-      map.setView(marker.getLatLng(), map.getZoom());
+      map.setView(marker.getLatLng(), Math.max(map.getZoom(), target.zoom || 0));
       marker.openPopup();
     }
   }, [target, map, markers]);
@@ -116,7 +132,7 @@ function LocationPopup({ point, user, artist, setArtist, setImage, artists, onSu
 function App() {
   const [user, setUser] = useState(null), [email, setEmail] = useState(''), [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false), [error, setError] = useState('');
-  const [boundary, setBoundary] = useState(null), [uploads, setUploads] = useState([]), [point, setPoint] = useState(null);
+  const [boundary, setBoundary] = useState(null), [uploads, setUploads] = useState([]), [uploadsLoaded, setUploadsLoaded] = useState(false), [point, setPoint] = useState(null);
   const [artist, setArtist] = useState(''), [image, setImage] = useState(null);
   const [selectedArtist, setSelectedArtist] = useState(null);
   const [currentUploadId, setCurrentUploadId] = useState(null);
@@ -162,6 +178,7 @@ function App() {
     if (firstUpload) {
       setPoint(null);
       setCurrentUploadId(String(firstUpload.id));
+      updatePhotoUrl(firstUpload.id);
       setNavigationTarget({ id: firstUpload.id });
     }
   }
@@ -172,14 +189,33 @@ function App() {
     if (!upload) return;
     setPoint(null);
     setCurrentUploadId(String(upload.id));
+    updatePhotoUrl(upload.id);
     setNavigationTarget({ id: upload.id });
   }
-  const refresh = () => request('/uploads').then(setUploads);
+  const refresh = () => request('/uploads').then(data => { setUploads(data); setUploadsLoaded(true); });
   useEffect(() => {
     request('/me').then(data => setUser(data.user)).catch(e => setError(e.message));
     request('/boundary').then(setBoundary).catch(e => setError(e.message));
     refresh().catch(e => setError(e.message));
   }, []);
+  useEffect(() => {
+    if (!uploadsLoaded) return;
+    const openLinkedPhoto = event => {
+      const path = window.location.pathname;
+      if (path !== '/work' && !path.startsWith('/work/')) {
+        if (event?.type === 'popstate') { setError(''); setCurrentUploadId(null); setNavigationTarget({ clear: true }); }
+        return;
+      }
+      const id = path.match(/^\/work\/(\d+)\/?$/)?.[1];
+      const upload = id && uploads.find(item => String(item.id) === id);
+      if (!upload) { setError('Photo not found.'); setCurrentUploadId(null); setNavigationTarget({ clear: true }); return; }
+      setError(''); setSelectedArtist(null); setPoint(null);
+      setCurrentUploadId(String(upload.id)); setNavigationTarget({ id: upload.id, zoom: 15 });
+    };
+    openLinkedPhoto();
+    window.addEventListener('popstate', openLinkedPhoto);
+    return () => window.removeEventListener('popstate', openLinkedPhoto);
+  }, [uploads, uploadsLoaded]);
   async function run(action) { setError(''); try { await action(); } catch (e) { setError(e.message); } }
   const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   return <main><header><div><h1>Budgraff</h1><p>Explore graffiti across Budapest.</p></div><button ref={menuButton} className="menu-button" type="button" aria-label="Open menu" aria-expanded={drawerOpen} aria-controls="sidebar" onClick={() => setDrawerOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button></header>
@@ -206,7 +242,7 @@ function App() {
       }} />}
       {uploads.map(upload => {
         const selected = selectedArtist !== null && String(upload.artist_id) === selectedArtist;
-        return <Marker key={upload.id} ref={marker => { if (marker) uploadMarkers.current.set(String(upload.id), marker); else uploadMarkers.current.delete(String(upload.id)); }} eventHandlers={{ click: () => setCurrentUploadId(String(upload.id)) }} position={[Number(upload.latitude), Number(upload.longitude)]} icon={uploadPinIcon} opacity={selectedArtist !== null && !selected ? 0.4 : 1}><UploadPopup upload={upload} /></Marker>;
+        return <Marker key={upload.id} ref={marker => { if (marker) uploadMarkers.current.set(String(upload.id), marker); else uploadMarkers.current.delete(String(upload.id)); }} eventHandlers={{ click: () => { setCurrentUploadId(String(upload.id)); updatePhotoUrl(upload.id); } }} position={[Number(upload.latitude), Number(upload.longitude)]} icon={uploadPinIcon} opacity={selectedArtist !== null && !selected ? 0.4 : 1}><UploadPopup upload={upload} /></Marker>;
       })}
     </MapContainer><nav className="pin-navigation" aria-label="Browse photos">
       <button type="button" aria-label="Previous photo" onClick={() => navigatePin(-1)} disabled={!pagedUploads.length}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" /></svg></button>
