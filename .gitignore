@@ -3,3 +3,4 @@ src/ui/node_modules/
 src/ui/dist/
 .env
 .DS_Store
+.budgraff-snapshots/

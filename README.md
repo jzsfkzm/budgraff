@@ -22,6 +22,21 @@ It uses data from OpenStreetMap contributors; see the attribution in the file.
 The header uses [Graffiti](https://www.dafont.com/graffiti.font); its source
 page and download do not specify license terms.
 
+To replace the local Docker database and uploads with production data, run:
+
+```sh
+bash scripts/pull-production.sh
+```
+
+This needs Docker, SSH access to `joco@rambutan.hu`, and the Rambutan SSH key
+at `~/.ssh/id_rsa-rambutan` (override its path with `BUDGRAFF_SSH_IDENTITY`).
+It backs up the existing local database and uploads before replacing them and
+starts the local app afterwards. Both backups and the production snapshot are
+saved in the ignored `.budgraff-snapshots/` directory, with restricted
+permissions; they contain production user data. Keep them private and remove
+them when no longer needed. The database and uploads are copied separately,
+so concurrent production changes may not be reflected in the same snapshot.
+
 ## Releases and deployment
 
 Pushes to `main` produce semantic version tags and GitHub Releases with notes;
