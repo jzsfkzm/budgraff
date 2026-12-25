@@ -1,0 +1,8 @@
+{
+  "branches": ["main"],
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "./scripts/release-notes.cjs",
+    ["@semantic-release/github", { "successComment": false, "failComment": false }]
+  ]
+}
