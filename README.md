@@ -19,6 +19,8 @@ migrations run when the API container starts, so restart it after adding one.
 
 The Budapest boundary at `src/api/budapest.geojson` is included in the repository.
 It uses data from OpenStreetMap contributors; see the attribution in the file.
+The header uses [Graffiti](https://www.dafont.com/graffiti.font); its source
+page and download do not specify license terms.
 
 ## Releases and deployment
 
