@@ -1,0 +1,13 @@
+{
+  "name": "Budgraff",
+  "short_name": "Budgraff",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#252525",
+  "theme_color": "#252525",
+  "icons": [
+    { "src": "/icons/budgraff-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/budgraff-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
