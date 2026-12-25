@@ -26,11 +26,15 @@ if [[ ! -d "$release" ]]; then mv "$incoming" "$release"; else rm -rf "$incoming
 previous=$(readlink "$site/current" || true)
 ln -sfn "$release" "$site/current.next"
 mv -Tf "$site/current.next" "$site/current"
-if ! curl --fail --silent --show-error --max-time 30 https://budgraff.rambutan.hu/api/boundary > /dev/null; then
+check_icon() {
+  [[ "$(curl --fail --silent --show-error --max-time 30 --output /dev/null --write-out '%{content_type}' "https://budgraff.rambutan.hu/app-icons/$1")" == image/png ]]
+}
+if ! curl --fail --silent --show-error --max-time 30 https://budgraff.rambutan.hu/api/boundary > /dev/null ||
+   ! check_icon budgraff-192.png || ! check_icon budgraff-512.png || ! check_icon budgraff-apple.png; then
   if [[ -n "$previous" ]]; then
     ln -sfn "$previous" "$site/current.next"
     mv -Tf "$site/current.next" "$site/current"
   fi
-  echo 'Boundary health check failed; database migrations were not reverted.' >&2
+  echo 'Production health check failed; database migrations were not reverted.' >&2
   exit 1
 fi
