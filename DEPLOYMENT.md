@@ -8,7 +8,7 @@ deployment. The release workflow runs independently.
 
 Production has been provisioned with the initial local build, a dedicated
 database, persistent uploads, a Let's Encrypt certificate, and a deployment
-key. The repository has no commits yet, so the Actions workflows will begin
+key. The GitHub repository has no commits yet, so the Actions workflows will begin
 running after the first push to `main`. For a replacement server:
 
 1. Provision `/var/www/budgraff.rambutan.hu`, writable by `joco`, with
