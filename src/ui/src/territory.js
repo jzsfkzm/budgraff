@@ -1,5 +1,32 @@
 import { area, bbox, featureCollection, intersect, polygon } from '@turf/turf';
 
+// Assign each artist a distinct color, including artists with disconnected cells.
+// Sorting by ID makes the assignment independent of the order returned by the API.
+const palette = ['#e6194b', '#4363d8', '#3cb44b', '#f58231', '#911eb4', '#42d4f4',
+  '#bf266f', '#9a6324', '#469990', '#e6be00', '#000075', '#aaffc3',
+  '#800000', '#a9a9a9', '#f032e6', '#808000', '#fabed4', '#dcbeff', '#ffd8b1', '#000000'];
+
+function assignColors(scores) {
+  const artists = [...scores.values()].sort((a, b) => {
+    const first = BigInt(a.id), second = BigInt(b.id);
+    return first < second ? -1 : first > second ? 1 : 0;
+  });
+  const used = new Set();
+  let next = 0;
+  for (const [index, artist] of artists.entries()) {
+    let color = palette[index];
+    if (!color) {
+      // An odd step traverses all 24-bit colors before repeating.
+      do {
+        if (next >= 0x1000000) throw new Error('Too many artists to assign distinct colors.');
+        color = `#${((next++ * 0x9e3779) % 0x1000000).toString(16).padStart(6, '0')}`;
+      } while (used.has(color));
+    }
+    artist.color = color;
+    used.add(color);
+  }
+}
+
 // Clip a convex ring to the half-plane closer to seed than to other.
 function clipToSeed(ring, seed, other) {
   const dx = other[0] - seed[0], dy = other[1] - seed[1];
@@ -30,6 +57,7 @@ export function calculateTerritory(boundary, uploads) {
     group.push(upload);
     locations.set(key, group);
   }
+  assignColors(scores);
   const seeds = [...locations.values()].filter(group => group.length === 1).map(group => group[0]);
   if (!boundary || !seeds.length) return { cells: featureCollection([]), scores: [...scores.values()] };
 
@@ -50,7 +78,7 @@ export function calculateTerritory(boundary, uploads) {
     coordinates.push(coordinates[0]);
     const clipped = seeds.length === 1 ? { ...boundary } : intersect(featureCollection([polygon([coordinates]), boundary]));
     if (!clipped) continue;
-    clipped.properties = { uploadId: upload.id, artistId: String(upload.artist_id), artist: upload.artist, color: upload.color };
+    clipped.properties = { uploadId: upload.id, artistId: String(upload.artist_id), artist: upload.artist, color: scores.get(String(upload.artist_id)).color };
     scores.get(String(upload.artist_id)).area += area(clipped);
     cells.push(clipped);
   }
